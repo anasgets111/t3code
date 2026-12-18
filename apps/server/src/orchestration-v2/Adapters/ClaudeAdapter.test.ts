@@ -4084,6 +4084,30 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("asks Claude Code for a quick reply to a steer and reports it", () =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness({ query: { initializeCapabilities: ["quick_reply_v1"] } });
+      const turn = yield* h.startTurn("Run the slow build.");
+      yield* h.steerTurn(turn, "What is the capital of France?", {
+        messageId: MessageId.make("message-steer"),
+      });
+      assert.equal(Reflect.get(h.claude.offers().at(-1)!, "quick_reply"), true);
+
+      yield* h.claude.emitAndWait(F.quickReply(h.claude.promptUuid(1), "Paris."));
+      const reply = yield* h.harness.awaitEventOf("steer.quick_reply");
+      assert.deepEqual([reply.messageId, reply.text], ["message-steer", "Paris."]);
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("sends a plain steer to a Claude Code without quick replies", () =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness();
+      const turn = yield* h.startTurn("Run the slow build.");
+      yield* h.steerTurn(turn, "What is the capital of France?");
+      assert.isUndefined(Reflect.get(h.claude.offers().at(-1)!, "quick_reply"));
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   it.effect(
     "sends the model id Claude Code reported for the selected catalog model and pins alias custom models",
     () =>

@@ -50,6 +50,7 @@ import {
   Redo2Icon,
   PencilIcon,
   LinkIcon,
+  ReplyIcon,
 } from "lucide-react";
 import { Button, InlineButton } from "../ui/button";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
@@ -633,6 +634,27 @@ function UserMessageProjectedStatus({ row }: { row: Extract<TimelineRow, { kind:
       <span className="rounded-full border border-destructive/25 bg-destructive/8 px-1.5 py-0.5 text-3xs font-medium text-destructive">
         {status}
       </span>
+    </div>
+  );
+}
+
+/** The agent's short answer to a steer it has not read yet, while its turn goes on. */
+function UserMessageQuickReply({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
+  const item = row.projectedItem?.item;
+  const reply = item?.type === "user_message" ? item.quickReply : undefined;
+  if (reply === undefined) return null;
+  return (
+    <div
+      className="me-1 flex max-w-[80%] flex-col items-end gap-0.5"
+      data-user-message-quick-reply=""
+    >
+      <span className="flex items-center gap-1 text-xs leading-none text-muted-foreground">
+        <ReplyIcon aria-hidden="true" className="size-3" />
+        <T>Quick reply</T>
+      </span>
+      <p className="text-end text-sm whitespace-pre-wrap text-muted-foreground wrap-break-word">
+        {reply}
+      </p>
     </div>
   );
 }
@@ -1374,6 +1396,7 @@ function UserTimelineRow({
         ) : null}
       </div>
       <UserMessageProjectedStatus row={row} />
+      <UserMessageQuickReply row={row} />
       {note ? (
         <div className="flex w-full max-w-[80%] min-w-0 flex-wrap-reverse items-center justify-end gap-x-2 pe-1">
           {footerActions}

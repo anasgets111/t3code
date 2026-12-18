@@ -1034,6 +1034,41 @@ export const ProviderEvents = {
       }),
     ),
 
+  /** The provider answers the thread's latest steer with a quick reply while the turn runs on. */
+  steerQuickReply: (threadId: ThreadId, text: string) =>
+    builder(
+      threadId,
+      "steer quick reply",
+      Effect.fn("Story.Provider.steerQuickReply")(function* (turn, ctx) {
+        const { turnItems } = yield* projectionOf(ctx.orchestrator, turn.threadId);
+        const steer = turnItems.findLast(
+          (item) => item.type === "user_message" && item.inputIntent === "steer",
+        );
+        if (steer?.type !== "user_message" || steer.runId === null) {
+          return yield* new StepFailed({
+            message: `Provider.steerQuickReply: ${turn.threadId} has no steer`,
+          });
+        }
+        return {
+          events: [
+            {
+              type: "steer.quick_reply",
+              driver: turn.driver,
+              threadId: turn.threadId,
+              runId: steer.runId,
+              messageId: steer.messageId,
+              text,
+            },
+          ],
+          ingested: (event) =>
+            event.type === "turn-item.updated" &&
+            event.payload.id === steer.id &&
+            event.payload.type === "user_message" &&
+            event.payload.quickReply === text,
+        };
+      }),
+    ),
+
   /**
    * The provider rewound its native thread: only the turns of the runs at `keepRuns` ordinals
    * remain in its history, as after a native `/rewind`.

@@ -400,6 +400,20 @@ export const ClaudeSdkFrames = {
       session_id: o.sessionId ?? DEFAULT_SESSION_ID,
     }),
 
+  quickReply: (
+    messageUuid: string,
+    text: string,
+    o: { readonly uuid?: string; readonly sessionId?: string } = {},
+  ): SDKMessage =>
+    asFrame({
+      type: "system",
+      subtype: "quick_reply",
+      message_uuid: messageUuid,
+      text,
+      uuid: o.uuid ?? nextFrameUuid(),
+      session_id: o.sessionId ?? DEFAULT_SESSION_ID,
+    }),
+
   rateLimit: (
     rateLimitInfo: Record<string, unknown>,
     o: { readonly uuid?: string; readonly sessionId?: string } = {},
@@ -505,6 +519,7 @@ export interface FakeClaudeQueryOptions {
   readonly onStopTask?: QueryHook<string>;
   readonly onBackgroundTasks?: QueryHook<string, boolean>;
   readonly onForkSession?: ClaudeAdapter.ClaudeAgentSdkQueryRunnerShape["forkSession"];
+  readonly initializeCapabilities?: ReadonlyArray<string>;
   readonly mcp?: Partial<
     Pick<
       ClaudeAdapter.ClaudeAgentSdkQuerySession,
@@ -937,6 +952,9 @@ export const makeFakeClaudeQueryRunner = Effect.fn("ClaudeQueryFake.make")(funct
         callMcpTool:
           options.mcp?.callMcpTool ?? (() => Effect.die("ClaudeQueryFake: unexpected callMcpTool")),
         listPermissionRules: options.mcp?.listPermissionRules ?? Effect.succeed([]),
+        ...(options.initializeCapabilities === undefined
+          ? {}
+          : { initializeCapabilities: Effect.succeed(new Set(options.initializeCapabilities)) }),
         ...(options.mcp?.unavailableMcpServers === undefined
           ? {}
           : { unavailableMcpServers: options.mcp.unavailableMcpServers }),
