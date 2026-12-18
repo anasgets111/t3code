@@ -232,6 +232,8 @@ export interface ClaudeAgentSdkQuerySession {
     readonly tool: string;
     readonly arguments: Record<string, unknown>;
   }) => Effect.Effect<unknown, ClaudeAgentSdkQueryRunnerError>;
+  /** The capabilities in the CLI's initialize answer, which system/init does not repeat. */
+  readonly initializeCapabilities?: Effect.Effect<ReadonlySet<string>>;
   /** Where Claude auto-compacts this session, or undefined with auto-compaction off. */
   readonly autoCompactThreshold?: Effect.Effect<number | undefined, ClaudeAgentSdkQueryRunnerError>;
   readonly claimBackgroundCompaction?: Effect.Effect<boolean>;

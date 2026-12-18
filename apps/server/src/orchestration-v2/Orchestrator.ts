@@ -14357,6 +14357,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }),
     });
     if (queuedTurnItem !== undefined && queuedTurnItem.type === "user_message") {
+      // A quick reply answered the text being replaced.
+      const { quickReply: _answeredText, ...editedTurnItem } = queuedTurnItem;
       yield* emitEvent({
         type: "turn-item.updated",
         threadId: command.threadId,
@@ -14365,7 +14367,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         providerInstanceId: queuedRun.providerInstanceId,
         occurredAt: now,
         payload: withoutGuestAttribution({
-          ...queuedTurnItem,
+          ...editedTurnItem,
           text: command.text,
           ...editedAttachments,
           ...(command.context ? { context: command.context } : {}),

@@ -292,6 +292,7 @@ const USER_OUTER_LAYOUT = {
   gap: 6,
 } as const;
 const USER_ATTRIBUTION_LAYOUT = { marginRight: 4 } as const;
+const USER_QUICK_REPLY_LAYOUT = { alignItems: "flex-end", gap: 2, marginRight: 4 } as const;
 const USER_BUBBLE_LAYOUT = {
   gap: 8,
   paddingLeft: 14,
@@ -728,6 +729,10 @@ const UserMessage = memo(function UserMessage(props: {
     message.projectedItem?.item.type === "user_message"
       ? message.projectedItem.item.modelSwitch
       : undefined;
+  const quickReply =
+    message.projectedItem?.item.type === "user_message"
+      ? message.projectedItem.item.quickReply
+      : undefined;
   const presentation = resolveUserMessagePresentation(message);
   const body = splitUserMessageFileQuotes(
     withoutVoiceReferences(presentation.text, message.context, message.attachments ?? []),
@@ -865,6 +870,16 @@ const UserMessage = memo(function UserMessage(props: {
           </Text>
           {text.length > 0 ? <CopyButton text={shown} /> : null}
         </View>
+        {quickReply !== undefined ? (
+          <View layout={USER_QUICK_REPLY_LAYOUT}>
+            <Text fontSize={12} fontWeight="medium" color={theme.secondary}>
+              {m(msg("Quick reply"))}
+            </Text>
+            <Text fontSize={14} color={theme.secondary} textAlign="end">
+              {quickReply}
+            </Text>
+          </View>
+        ) : null}
       </View>
     </View>
   );

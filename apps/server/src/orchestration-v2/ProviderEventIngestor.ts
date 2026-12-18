@@ -833,6 +833,30 @@ export const layer: Layer.Layer<
                 }),
               ];
             }
+            case "steer.quick_reply": {
+              const item = yield* projections.getTurnItem({
+                threadId: input.event.threadId,
+                itemId: idAllocator.derive.userTurnItem({ messageId: input.event.messageId }),
+              });
+              if (
+                item?.type !== "user_message" ||
+                item.runId !== input.event.runId ||
+                item.quickReply === input.event.text
+              ) {
+                return [];
+              }
+              const occurredAt = yield* DateTime.now;
+              return [
+                yield* makeDomainEvent(input, {
+                  type: "turn-item.updated",
+                  threadId: item.threadId,
+                  payload: { ...item, quickReply: input.event.text, updatedAt: occurredAt },
+                  runId: item.runId,
+                  nodeId: item.nodeId,
+                  occurredAt,
+                }),
+              ];
+            }
             case "background_work.updated":
               return [];
             case "background_work.lost":

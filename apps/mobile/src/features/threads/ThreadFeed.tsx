@@ -3086,6 +3086,23 @@ function renderFeedEntry(
               ) : null}
             </View>
           ) : null}
+          {message.projectedItem?.item.type === "user_message" &&
+          message.projectedItem.item.quickReply !== undefined ? (
+            <View
+              className="mt-1 items-end gap-0.5 pr-0.5"
+              style={{ maxWidth: props.userBubbleMaxWidth }}
+            >
+              <View className="flex-row items-center gap-1">
+                <SymbolView name="arrow.uturn.backward" size={12} tintColor={iconSubtleColor} />
+                <Text className="font-t3-medium text-xs text-foreground-secondary">
+                  {m(msg("Quick reply"))}
+                </Text>
+              </View>
+              <Text selectable className="text-right text-sm text-foreground-secondary">
+                {message.projectedItem.item.quickReply}
+              </Text>
+            </View>
+          ) : null}
         </Animated.View>
       );
     }

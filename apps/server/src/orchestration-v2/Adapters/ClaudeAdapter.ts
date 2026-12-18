@@ -2295,6 +2295,20 @@ export const makeClaudeQueryRunner = (
             Effect.orElseSucceed(() => false),
           ),
         ),
+        initializeCapabilities: Effect.tryPromise({
+          try: () => queryRuntime.initializationResult(),
+          catch: (cause) => queryRunnerError(cause, "initializationResult"),
+        }).pipe(
+          Effect.map((result): ReadonlySet<string> => {
+            const capabilities: unknown = Reflect.get(result, "capabilities");
+            return new Set(
+              Array.isArray(capabilities)
+                ? capabilities.filter((entry) => typeof entry === "string")
+                : [],
+            );
+          }),
+          Effect.orElseSucceed(() => new Set<string>()),
+        ),
         // The summary answers from the last response and local estimates, without API calls.
         autoCompactThreshold: Effect.tryPromise({
           try: () => queryRuntime.getContextUsage({ detail: "summary" }),
@@ -5426,6 +5440,21 @@ function claudeEchoedPromptUuids(message: SDKMessage): ReadonlyArray<string> {
   }
   const uuid = Reflect.get(message, "user_message_uuid");
   return typeof uuid === "string" ? [uuid] : [];
+}
+
+// Internal to Claude Code; the SDK types do not list these yet.
+const CLAUDE_QUICK_REPLY_CAPABILITY = "quick_reply_v1";
+const CLAUDE_QUICK_REPLY_FIELD = { quick_reply: true } as const;
+
+function claudeQuickReply(
+  message: SDKMessage,
+): { readonly messageUuid: string; readonly text: string } | null {
+  if (message.type !== "system" || (message.subtype as string) !== "quick_reply") return null;
+  const messageUuid: unknown = Reflect.get(message, "message_uuid");
+  const text: unknown = Reflect.get(message, "text");
+  return typeof messageUuid === "string" && typeof text === "string" && text.trim().length > 0
+    ? { messageUuid, text: text.trim() }
+    : null;
 }
 
 function claudePromptLifecycle(
@@ -14362,6 +14391,19 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             context.pendingSteers.size > 0 &&
             liveQuery?.query === input.query
           ) {
+            const quickReply = claudeQuickReply(message);
+            const repliedSteer =
+              quickReply === null ? undefined : context.pendingSteers.get(quickReply.messageUuid);
+            if (quickReply !== null && repliedSteer !== undefined) {
+              yield* emitProviderEvent({
+                type: "steer.quick_reply",
+                driver: CLAUDE_PROVIDER,
+                threadId: context.input.threadId,
+                runId: context.input.runId,
+                messageId: repliedSteer.messageId,
+                text: quickReply.text,
+              });
+            }
             yield* markSteersAccepted(context, message);
           }
           if (
@@ -16617,6 +16659,16 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 currentTurn.appContextOffered = appContextOffered;
               }
             };
+            // Claude can answer a person's steer in a system/quick_reply frame while the turn runs.
+            const quickReply =
+              turnInput.message.createdBy === "user" &&
+              (turnInput.message.creationSource === "web" ||
+                turnInput.message.creationSource === "mobile") &&
+              turnInput.message.scheduledTaskId === undefined &&
+              turnInput.message.senderThreadId === undefined &&
+              (yield* (
+                existing.query.initializeCapabilities ?? Effect.succeed(new Set<string>())
+              )).has(CLAUDE_QUICK_REPLY_CAPABILITY);
             if (liveSteerSelection !== undefined) {
               yield* applySelectionLive(existing, liveSteerSelection);
             }
@@ -16652,9 +16704,12 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             });
             yield* emitSteerStatus(currentTurn, messageId, "pending");
             yield* Effect.uninterruptibleMask((restore) =>
-              restore(existing.query.offer(userMessage, commitOffer)).pipe(
-                Effect.tap(() => Effect.sync(commitOffer)),
-              ),
+              restore(
+                existing.query.offer(
+                  quickReply ? { ...userMessage, ...CLAUDE_QUICK_REPLY_FIELD } : userMessage,
+                  commitOffer,
+                ),
+              ).pipe(Effect.tap(() => Effect.sync(commitOffer))),
             ).pipe(
               Effect.onError(() =>
                 currentTurn.pendingSteers.delete(steerUuid)

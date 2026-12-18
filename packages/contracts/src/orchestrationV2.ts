@@ -2215,6 +2215,8 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
       context: Schema.optional(OrchestrationMessageContext),
       attachments: Schema.Array(ChatAttachment),
       modelSwitch: Schema.optional(OrchestrationV2ModelSwitch),
+      /** The provider's short answer to this steer, sent while the turn it steered ran on. */
+      quickReply: Schema.optional(Schema.String),
     }),
     Schema.Struct({
       ...base,

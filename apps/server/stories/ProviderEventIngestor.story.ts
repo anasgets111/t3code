@@ -328,6 +328,27 @@ describe("Regressions: Provider Event Ingestion", () => {
     },
   );
 
+  it.effect("keeps a steer's quick reply once the agent reads the steer", () => {
+    const t1 = Thread.ref("steer-quick-reply");
+    return story(
+      Story.runningTurn(t1, "run the build"),
+      Story.when(Thread.steer(t1, "What is the capital of France?")),
+      Story.call(Provider.steerTurn, { threadId: t1 }),
+      Story.succeed(Provider.steerTurn),
+      Story.emit(Provider.steerUpdated(t1, { status: "pending" })),
+      Story.emit(Provider.steerQuickReply(t1, "Paris.")),
+      Story.emit(Provider.steerUpdated(t1, { status: "completed" })),
+      Story.projection(t1, (p) => {
+        const steer = p.turnItems.find(
+          (item) => item.type === "user_message" && item.inputIntent === "steer",
+        );
+        assert.equal(steer?.status, "completed");
+        assert.equal(steer?.type === "user_message" ? steer.quickReply : undefined, "Paris.");
+      }),
+      Story.emit(Provider.turnCompleted(t1)),
+    );
+  });
+
   it.effect.each([
     { name: "where it was queued", atPromptStart: false },
     { name: "after the answer when read at the next prompt", atPromptStart: true },
